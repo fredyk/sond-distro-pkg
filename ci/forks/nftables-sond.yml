@@ -50,7 +50,7 @@ jobs:
             tar -xjf libmnl-1.0.5.tar.bz2
             tar -xJf libnftnl-1.3.2.tar.xz
             export CC="$SOND_CC" CFLAGS="$SOND_CFLAGS" LDFLAGS="$SOND_LDFLAGS -static"
-            export PKG_CONFIG_PATH="$deps/lib/pkgconfig" PKG_CONFIG="pkg-config --static"
+            export PKG_CONFIG_SYSROOT_DIR= PKG_CONFIG_LIBDIR="$deps/lib/pkgconfig" PKG_CONFIG="pkg-config --static"
             (cd libmnl-1.0.5 && ./configure --prefix="$deps" --disable-shared --enable-static && make -j"$(nproc)" install)
             (cd libnftnl-1.3.2 && ./configure --prefix="$deps" --disable-shared --enable-static && make -j"$(nproc)" install)
             cp libnftnl-1.3.2/COPYING "$OLDPWD/.sond-licences/libnftnl-COPYING"
