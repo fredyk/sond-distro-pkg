@@ -51,6 +51,8 @@ if [ -f "$yml" ]; then
 	for opt in --disable-shared --enable-static --with-mini-gmp --without-cli --without-xtables --without-json; do
 		grep -qF -- "$opt" "$yml" && ok "configure $opt" || bad "configure $opt"
 	done
+	grep -qF 'LDFLAGS="$SOND_LDFLAGS -static"' "$yml" && ok "configure links its probes static" \
+		|| bad "configure links its probes static"
 	grep -qF -- '-all-static' "$yml" && ok "nft is linked fully static" || bad "nft is linked fully static"
 	grep -qE 'install -D -m 0755 src/nft "\$SOND_PAYLOAD/bin/nft"' "$yml" && ok "ships bin/nft" || bad "ships bin/nft"
 	n=$(grep -c 'SOND_PAYLOAD' "$yml" || true)

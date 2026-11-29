@@ -27,7 +27,13 @@ printf '274b9b919ef3152bfb3da3a13c950dd60d6e2bcd54230ffeca298d03b40d0525  libmnl
 printf 'c97abc3409f8fa396b4462b2bb7f147a3a47a4ddc97cfa0b2f18890c9cfde8b0  libnftnl-1.3.2.tar.xz\n' | sha256sum -c -
 tar -xjf libmnl-1.0.5.tar.bz2
 tar -xJf libnftnl-1.3.2.tar.xz
-export CC=musl-gcc CFLAGS="-isystem $sys/include -Os -pipe" LDFLAGS=""
+# The GitHub runner has no musl loader: a program linked dynamically must fail here as it does there.
+rm -f /lib/ld-musl-x86_64.so.1
+SOND_CC=musl-gcc SOND_CFLAGS="-isystem $sys/include -Os -pipe" SOND_LDFLAGS=""
+# The flags are the recipe's own line, not a copy of it.
+flags=$(sed -n 's/^ *\(export CC="\$SOND_CC" .*\)$/\1/p' "$DISTRO/ci/forks/nftables-sond.yml")
+[ -n "$flags" ] || { echo "FAIL the recipe exports no build flags"; exit 1; }
+eval "$flags"
 export PKG_CONFIG_PATH="$deps/lib/pkgconfig" PKG_CONFIG="pkg-config --static"
 (cd libmnl-1.0.5 && ./configure --prefix="$deps" --disable-shared --enable-static && make -j"$(nproc)" install)
 (cd libnftnl-1.3.2 && ./configure --prefix="$deps" --disable-shared --enable-static && make -j"$(nproc)" install)
