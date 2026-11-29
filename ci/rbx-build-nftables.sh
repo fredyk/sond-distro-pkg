@@ -30,11 +30,12 @@ tar -xJf libnftnl-1.3.2.tar.xz
 # The GitHub runner has no musl loader: a program linked dynamically must fail here as it does there.
 rm -f /lib/ld-musl-x86_64.so.1
 SOND_CC=musl-gcc SOND_CFLAGS="-isystem $sys/include -Os -pipe" SOND_LDFLAGS=""
-# The flags are the recipe's own line, not a copy of it.
-flags=$(sed -n 's/^ *\(export CC="\$SOND_CC" .*\)$/\1/p' "$DISTRO/ci/forks/nftables-sond.yml")
-[ -n "$flags" ] || { echo "FAIL the recipe exports no build flags"; exit 1; }
-eval "$flags"
-export PKG_CONFIG_PATH="$deps/lib/pkgconfig" PKG_CONFIG="pkg-config --static"
+# With a dependency, the builder points pkg-config at its sysroot.
+export PKG_CONFIG_LIBDIR="$sys/lib/pkgconfig" PKG_CONFIG_SYSROOT_DIR="$sys"
+# The environment is the recipe's own export lines, not a copy of them.
+env_lines=$(sed -n 's/^ *\(export .*\)$/\1/p' "$DISTRO/ci/forks/nftables-sond.yml")
+[ -n "$env_lines" ] || { echo "FAIL the recipe exports no build environment"; exit 1; }
+eval "$env_lines"
 (cd libmnl-1.0.5 && ./configure --prefix="$deps" --disable-shared --enable-static && make -j"$(nproc)" install)
 (cd libnftnl-1.3.2 && ./configure --prefix="$deps" --disable-shared --enable-static && make -j"$(nproc)" install)
 git -C "$work/nftables" init -q
