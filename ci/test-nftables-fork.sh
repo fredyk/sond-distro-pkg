@@ -21,7 +21,7 @@ rbx=$here/rbx-nftables.sh
 
 # Measured on 2026-11-26 from git.netfilter.org (git ls-remote --tags).
 VERSION=1.1.7
-UPSTREAM=git.netfilter.org/nftables@4af22fb3bef5f1672878fd7ee373947c36d33dbd
+UPSTREAM=git.netfilter.org/nftables@8c2f60661c9e8e85869f82db25961b45a8d07554
 
 base_log=$(mktemp)
 exit() {
