@@ -37,6 +37,7 @@ if [ -f "$sh" ]; then
 	[ "$(grep -oE 'SOND_PAYLOAD/bin/[a-z]+' "$sh" | sort -u | tr '\n' ' ')" = "SOND_PAYLOAD/bin/newgidmap SOND_PAYLOAD/bin/newuidmap " ] \
 		&& ok "shadow: only newuidmap and newgidmap ship" || bad "shadow: only newuidmap and newgidmap ship"
 	! grep -qE '[0-7]*[4-7]755|setcap' "$sh" && ok "shadow: no setuid bit in the payload" || bad "shadow: no setuid bit in the payload"
+	grep -E 'apt-get install' "$sh" | grep -qw libltdl-dev && ok "shadow: the ltdl macros its configure.ac uses" || bad "shadow: the ltdl macros its configure.ac uses"
 	grep -qF -- '-all-static' "$sh" && ok "shadow: fully static" || bad "shadow: fully static"
 fi
 if [ "$fails" -eq 0 ]; then
