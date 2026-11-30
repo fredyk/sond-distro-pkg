@@ -1,0 +1,52 @@
+# Modified by the Sond project, 2026-11-30
+# Builds the libnftnl package (a static library, its headers and its .pc) from this fork's sond branch
+# against the pinned musl and publishes it, its corresponding source first, to dist.sond.dev.
+# Generated from fredyk/sond-distro-pkg ci/forks.
+# Fork creation, for the operator:
+#   secretd-github fork --name libnftnl-sond https://git.netfilter.org/libnftnl
+# then this file pushed to the sond branch, cut at the pinned commit, under .github/workflows/.
+name: sond package libnftnl
+
+on:
+  push:
+    branches: [sond]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: build
+        uses: fredyk/sond-build-action@v1
+        with:
+          name: libnftnl
+          version: 1.3.2
+          license: GPL-2.0-or-later
+          upstream: git.netfilter.org/libnftnl@3d7184970506df2c09868dc6ef3c21aba383db63
+          license-files: |
+            COPYING
+          depends: |
+            linux-headers 6.12.77
+            libmnl 1.0.5
+          build: |
+            ./autogen.sh
+            PKG_CONFIG="pkg-config --static" ./configure --prefix=/ --disable-shared --enable-static \
+              CC="$SOND_CC" CFLAGS="$SOND_CFLAGS" LDFLAGS="$SOND_LDFLAGS -static"
+            make -j"$(nproc)" -C src
+            make DESTDIR="$SOND_PAYLOAD" -C src install
+            make DESTDIR="$SOND_PAYLOAD" -C include install
+            make DESTDIR="$SOND_PAYLOAD" install-pkgconfigDATA
+            rm -f "$SOND_PAYLOAD"/lib/*.la
+            test -z "$(find "$SOND_PAYLOAD" -type f ! -name '*.a' ! -name '*.h' ! -name '*.pc')"
+      - uses: fredyk/sond-publish-action@v1
+        with:
+          bundle: ${{ steps.build.outputs.bundle }}
+          source-bundle: ${{ steps.build.outputs.source_bundle }}
+          token: ${{ secrets.SOND_PUBLISH_TOKEN }}
+          signing-key: ${{ secrets.SOND_SIGNING_KEY }}

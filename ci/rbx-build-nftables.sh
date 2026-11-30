@@ -47,21 +47,22 @@ if mode != "block":
     sys.exit("build: | not found")
 open(sys.argv[2], "w").write("\n".join(out).rstrip("\n") + "\n")
 PY
-build() { # <name> <tag>
+build() { # <name>
 	python3 "$work/block.py" "$DISTRO/ci/forks/$1-sond.yml" "$work/$1.sh"
-	git clone -q --depth 1 --branch "$2" "https://git.netfilter.org/$1" "$work/$1"
 	pin=$(sed -n "s/^ *upstream: .*@//p" "$DISTRO/ci/forks/$1-sond.yml")
-	[ "$(git -C "$work/$1" rev-parse HEAD)" = "$pin" ] || { echo "FAIL $1: $2 is not the pin"; exit 1; }
+	git init -q "$work/$1"
+	git -C "$work/$1" fetch -q --depth 1 "https://github.com/fredyk/$1-sond" "$pin"
+	git -C "$work/$1" checkout -q FETCH_HEAD
 	export SOND_PAYLOAD="$work/payload-$1"
 	mkdir -p "$SOND_PAYLOAD"
 	(cd "$work/$1" && bash -euo pipefail "$work/$1.sh") || { echo "FAIL $1: build"; exit 1; }
 	(cd "$SOND_PAYLOAD" && find . -type f | sort)
 }
-for lib in "libmnl libmnl-1.0.5" "libnftnl libnftnl-1.3.2"; do
-	build ${lib% *} ${lib#* }
+for lib in libmnl libnftnl; do
+	build "$lib"
 	cp -a "$SOND_PAYLOAD/." "$sys/"
 done
-build nftables v1.1.7
+build nftables
 nft="$SOND_PAYLOAD/bin/nft"
 file "$nft"
 file "$nft" | grep -q 'statically linked' || { echo "FAIL nft is not static"; exit 1; }
