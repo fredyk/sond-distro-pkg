@@ -27,6 +27,7 @@ check shadow shadow 4.20.4 github.com/shadow-maint/shadow@759bb9668de015c6e18a51
 rk=$here/forks/rootlesskit-sond.yml
 if [ -f "$rk" ]; then
 	grep -qF 'license: Apache-2.0' "$rk" && ok "rootlesskit: Apache-2.0" || bad "rootlesskit: Apache-2.0"
+	grep -qE '^ +LICENSE=share/licenses/rootlesskit/COPYING$' "$rk" && ok "rootlesskit: the Apache text ships as COPYING" || bad "rootlesskit: the Apache text ships as COPYING"
 	grep -qF 'CGO_ENABLED=0' "$rk" && ok "rootlesskit: no cgo" || bad "rootlesskit: no cgo"
 	grep -qE 'go-version: 1\.26\.9$' "$rk" && ok "rootlesskit: the Go it is built with is pinned" || bad "rootlesskit: the Go it is built with is pinned"
 	[ "$(grep -c 'go build' "$rk")" = 1 ] && ok "rootlesskit: one binary" || bad "rootlesskit: one binary"
