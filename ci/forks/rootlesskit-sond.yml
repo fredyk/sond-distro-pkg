@@ -35,7 +35,7 @@ jobs:
           upstream: github.com/rootless-containers/rootlesskit@888c3189e9cdf34dcdb19011e1c7c34eb94b5393
           linkage: static Go, no cgo
           license-files: |
-            LICENSE
+            LICENSE=share/licenses/rootlesskit/COPYING
           build: |
             mkdir -p "$SOND_PAYLOAD/bin"
             CGO_ENABLED=0 GOTOOLCHAIN=local go build -trimpath -buildvcs=false \
