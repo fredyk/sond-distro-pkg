@@ -66,15 +66,19 @@ for b in newuidmap newgidmap; do
 	file "$SOND_PAYLOAD/bin/$b" | grep -q 'statically linked' || { echo "FAIL $b is not static"; exit 1; }
 done
 # What they are for: an unprivileged user maps its subordinate range into its user namespace.
-install -m 4755 "$SOND_PAYLOAD/bin/newuidmap" "$SOND_PAYLOAD/bin/newgidmap" /usr/local/bin/
+# The run's own docker: this container may not create user namespaces.
+tar -C "$SOND_PAYLOAD/bin" -cf - newuidmap newgidmap | docker run --rm -i --privileged debian:trixie sh -c '
+tar -C /tmp -xf - && install -m 4755 /tmp/newuidmap /tmp/newgidmap /usr/local/bin/
 useradd -u 1001 -m mapper
 echo mapper:10000:20000 | tee /etc/subuid >/etc/subgid
-setpriv --reuid 1001 --regid 1001 --clear-groups unshare -U sleep 30 & pid=$!
-for i in 1 2 3 4 5 6 7 8 9 10; do
-	[ "$(readlink /proc/$pid/ns/user)" != "$(readlink /proc/self/ns/user)" ] && break; sleep 1
-done
-setpriv --reuid 1001 --regid 1001 --clear-groups newuidmap $pid 0 1001 1 1 10000 20000 || { echo "FAIL newuidmap"; exit 1; }
-setpriv --reuid 1001 --regid 1001 --clear-groups newgidmap $pid 0 1001 1 1 10000 20000 || { echo "FAIL newgidmap"; exit 1; }
-setpriv --reuid 1001 --regid 1001 --clear-groups newuidmap $pid 0 0 1 2>/dev/null && { echo "FAIL newuidmap maps root"; exit 1; }
+as() { setpriv --reuid 1001 --regid 1001 --clear-groups "$@"; }
+as unshare -U sleep 30 & sleep 2
+pid=$(pgrep -x sleep -u 1001 || ls -d /proc/[0-9]* | while read -r p; do [ "$(cat $p/comm 2>/dev/null)" = sleep ] && [ "$(stat -c %u $p)" != 0 ] && echo ${p#/proc/}; done | head -1)
+[ -n "$pid" ] || { echo "FAIL no user namespace"; exit 1; }
+as newuidmap $pid 0 0 1 2>/dev/null && { echo "FAIL newuidmap maps root"; exit 1; }
+as newuidmap $pid 0 1001 1 1 10000 20000 || { echo "FAIL newuidmap"; exit 1; }
+as newgidmap $pid 0 1001 1 1 10000 20000 || { echo "FAIL newgidmap"; exit 1; }
 cat /proc/$pid/uid_map
+[ "$(wc -l </proc/$pid/uid_map)" = 2 ] || { echo "FAIL the range is not mapped"; exit 1; }
+' || { echo "FAIL the mapping proof"; exit 1; }
 echo "rbx-build-rootless: OK"

@@ -1,0 +1,55 @@
+# Modified by the Sond project, 2026-11-30
+# Builds the shadow package from this fork's sond branch, static against the pinned musl, and publishes
+# it to dist.sond.dev. Only newuidmap and newgidmap ship, mode 0755: whoever installs them decides
+# how they get CAP_SETUID and CAP_SETGID.
+# Generated from fredyk/sond-distro-pkg ci/forks.
+# Fork creation, for the operator:
+#   secretd-github fork --name shadow-sond https://github.com/shadow-maint/shadow
+# then this file pushed to the sond branch, cut at the pinned commit, under .github/workflows/.
+name: sond package shadow
+
+on:
+  push:
+    branches: [sond]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - run: sudo apt-get install -y -qq --no-install-recommends autopoint gettext libtool
+      - id: build
+        uses: fredyk/sond-build-action@v1
+        with:
+          name: shadow
+          version: 4.20.4
+          license: BSD-3-Clause
+          upstream: github.com/shadow-maint/shadow@759bb9668de015c6e18a51e0bb7c775ef2546e1d
+          depends: |
+            linux-headers 6.12.77
+          license-files: |
+            COPYING
+          build: |
+            autoreconf -fi
+            # No PAM, SELinux, audit, ACL, libbsd or crypt: newuidmap and newgidmap use none of them.
+            # crypt() is asked for by every configuration and linked by neither of the two.
+            ac_cv_lib_crypt_crypt=yes ./configure --disable-shared --enable-static --disable-nls --disable-man --disable-logind \
+              --enable-subordinate-ids --without-libpam --without-selinux --without-audit --without-acl \
+              --without-btrfs --without-libbsd --without-nscd --without-sssd --without-skey --without-tcb \
+              --without-su CC="$SOND_CC" CFLAGS="$SOND_CFLAGS" LDFLAGS="$SOND_LDFLAGS -static"
+            make -j"$(nproc)" -C lib
+            make -j"$(nproc)" -C src newuidmap newgidmap LDFLAGS="$SOND_LDFLAGS -all-static"
+            install -D -m 0755 src/newuidmap "$SOND_PAYLOAD/bin/newuidmap"
+            install -D -m 0755 src/newgidmap "$SOND_PAYLOAD/bin/newgidmap"
+      - uses: fredyk/sond-publish-action@v1
+        with:
+          bundle: ${{ steps.build.outputs.bundle }}
+          source-bundle: ${{ steps.build.outputs.source_bundle }}
+          token: ${{ secrets.SOND_PUBLISH_TOKEN }}
+          signing-key: ${{ secrets.SOND_SIGNING_KEY }}
