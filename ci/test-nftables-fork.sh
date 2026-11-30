@@ -34,20 +34,24 @@ unset _sourcing
 if grep -q '^FAIL' "$base_log"; then
 	bad "ci/test-fork-workflows.sh FAILs on the base recipes (see $base_log)"
 fi
+check libmnl libmnl 1.0.5 git.netfilter.org/libmnl@493aacf2ec9cc61a5b30d77cd55ec248f033bc74 copyleft
+check libnftnl libnftnl 1.3.2 git.netfilter.org/libnftnl@3d7184970506df2c09868dc6ef3c21aba383db63 copyleft
 check nftables nftables "$VERSION" "$UPSTREAM" copyleft
 
 yml=$here/forks/nftables-sond.yml
 if [ -f "$yml" ]; then
-	grep -qF 'license: GPL-2.0-only AND GPL-2.0-or-later AND LGPL-2.1-or-later' "$yml" \
-		&& ok "license names nftables, libnftnl and libmnl" || bad "license names nftables, libnftnl and libmnl"
-	grep -qF 'libmnl-1.0.5' "$yml" && ok "libmnl pinned at 1.0.5" || bad "libmnl pinned at 1.0.5"
-	grep -qF 'libnftnl-1.3.2' "$yml" && ok "libnftnl pinned at 1.3.2" || bad "libnftnl pinned at 1.3.2"
+	grep -qE 'license: GPL-2.0-only AND GPL-2.0-or-later$' "$yml" \
+		&& ok "license is nftables' own" || bad "license is nftables' own"
+	# The binary links both, so they are packages it depends on: the builder ships their sources and
+	# licence texts. A tarball the build downloaded would not be in the source package.
+	for dep in 'libmnl 1.0.5' 'libnftnl 1.3.2'; do
+		grep -qE "^\s+$dep$" "$yml" && ok "depends on $dep" || bad "depends on $dep"
+	done
+	! grep -qE '\b(curl|wget)\b' "$yml" && ok "the build downloads nothing" || bad "the build downloads nothing"
 	# libmnl/libnftnl and nftables include linux/types.h, linux/netlink.h and the netfilter UAPI
 	# headers: the pinned kernel headers, not the runner's.
 	grep -qE '^\s+linux-headers 6\.12\.77$' "$yml" && ok "depends on linux-headers 6.12.77" \
 		|| bad "depends on linux-headers 6.12.77"
-	n=$(grep -cE 'sha256sum -c' "$yml" || true)
-	[ "$n" -ge 2 ] && ok "both library tarballs are hash-checked" || bad "both library tarballs are hash-checked ($n)"
 	for opt in --disable-shared --enable-static --with-mini-gmp --without-cli --without-xtables --without-json; do
 		grep -qF -- "$opt" "$yml" && ok "configure $opt" || bad "configure $opt"
 	done
@@ -59,7 +63,7 @@ if [ -f "$yml" ]; then
 	[ "$n" = 1 ] && ok "ships nothing else" || bad "ships nothing else ($n payload writes)"
 	grep -qF 'source-bundle:' "$yml" && ok "publishes its corresponding source" || bad "publishes its corresponding source"
 	rc=0
-	python3 "$DISTRO/sondpkg/bin/sondpkg" needs-source "GPL-2.0-only AND GPL-2.0-or-later AND LGPL-2.1-or-later" >/dev/null || rc=$?
+	python3 "$DISTRO/sondpkg/bin/sondpkg" needs-source "GPL-2.0-only AND GPL-2.0-or-later" >/dev/null || rc=$?
 	[ "$rc" = 0 ] && ok "sondpkg needs-source is 0" || bad "sondpkg needs-source is 0 (rc=$rc)"
 else
 	bad "nftables-sond.yml: present"
