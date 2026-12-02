@@ -20,7 +20,9 @@ rbx=$here/rbx-nftables.sh
 	|| bad "ci/rbx-nftables.sh is a POSIX wrapper the gate can run"
 
 # Measured on 2026-11-26 from git.netfilter.org (git ls-remote --tags).
-VERSION=1.1.7
+# -sond1: the same source rebuilt with JSON output (nft -j); the registry refuses a second object
+# under 1.1.7.
+VERSION=1.1.7-sond1
 UPSTREAM=git.netfilter.org/nftables@8c2f60661c9e8e85869f82db25961b45a8d07554
 
 base_log=$(mktemp)
@@ -44,7 +46,7 @@ if [ -f "$yml" ]; then
 		&& ok "license is nftables' own" || bad "license is nftables' own"
 	# The binary links both, so they are packages it depends on: the builder ships their sources and
 	# licence texts. A tarball the build downloaded would not be in the source package.
-	for dep in 'libmnl 1.0.5' 'libnftnl 1.3.2'; do
+	for dep in 'libmnl 1.0.5' 'libnftnl 1.3.2' 'jansson 2.15.1'; do
 		grep -qE "^\s+$dep$" "$yml" && ok "depends on $dep" || bad "depends on $dep"
 	done
 	! grep -qE '\b(curl|wget)\b' "$yml" && ok "the build downloads nothing" || bad "the build downloads nothing"
@@ -52,9 +54,10 @@ if [ -f "$yml" ]; then
 	# headers: the pinned kernel headers, not the runner's.
 	grep -qE '^\s+linux-headers 6\.12\.77$' "$yml" && ok "depends on linux-headers 6.12.77" \
 		|| bad "depends on linux-headers 6.12.77"
-	for opt in --disable-shared --enable-static --with-mini-gmp --without-cli --without-xtables --without-json; do
+	for opt in --disable-shared --enable-static --with-mini-gmp --without-cli --without-xtables --with-json; do
 		grep -qF -- "$opt" "$yml" && ok "configure $opt" || bad "configure $opt"
 	done
+	grep -qF -- '--without-json' "$yml" && bad "nft is built with JSON output" || ok "nft is built with JSON output"
 	grep -qF 'LDFLAGS="$SOND_LDFLAGS -static"' "$yml" && ok "configure links its probes static" \
 		|| bad "configure links its probes static"
 	grep -qF -- '-all-static' "$yml" && ok "nft is linked fully static" || bad "nft is linked fully static"
