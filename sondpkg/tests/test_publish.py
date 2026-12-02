@@ -44,10 +44,12 @@ class Stub:
                 if isinstance(answer, list):  # answered in turn; the last one repeats
                     answer = answer.pop(0) if len(answer) > 1 else answer[0]
                 status, payload = answer[0], answer[1]
+                extra = answer[2] if len(answer) > 2 else {}
                 self.send_response(status)
-                for header, value in (answer[2] if len(answer) > 2 else {}).items():
+                for header, value in extra.items():
                     self.send_header(header, value)
-                self.send_header("Content-Length", str(len(payload)))
+                if "Content-Length" not in extra:  # a route may declare more than it sends
+                    self.send_header("Content-Length", str(len(payload)))
                 self.send_header("Connection", "close")
                 self.end_headers()
                 self.wfile.write(payload)
@@ -323,6 +325,16 @@ class VerifyPublishedTest(RegistryCase):
         # a proxy that re-chunks the body can end it early with no error: only the hash tells
         path = ("GET", "/o/" + self.object_id)
         self.stub.routes[path] = [(200, self.object_bytes[:-7]), (200, self.object_bytes)]
+        rc, out, err = self.verify()
+        self.assertEqual(rc, 0, err)
+        self.assertEqual(sum(1 for r in self.stub.requests if (r[0], r[1]) == path), 2)
+
+    def test_an_object_whose_connection_closes_before_its_declared_length_is_fetched_again(self):
+        # the origin can stall and the connection close mid-body: urllib raises IncompleteRead,
+        # which is a transport failure like any other, not the end of the fetch
+        path = ("GET", "/o/" + self.object_id)
+        cut = (200, self.object_bytes[:-7], {"Content-Length": str(len(self.object_bytes))})
+        self.stub.routes[path] = [cut, (200, self.object_bytes)]
         rc, out, err = self.verify()
         self.assertEqual(rc, 0, err)
         self.assertEqual(sum(1 for r in self.stub.requests if (r[0], r[1]) == path), 2)
