@@ -39,6 +39,12 @@ for var in TOYBOX_SYMLINKS TOYBOX_APPLETS; do
 		|| bad "verify/run-all.sh $var matches TOYBOX_COMMANDS (found: $v)"
 done
 
+# toybox-static 0.8.15 was published without setfattr: the same name and version with another
+# payload is refused (409), so the package that ships it is 0.8.15-sond1.
+ver=$(sed -n 's/^ *version: *//p' "$DISTRO/ci/forks/toybox-sond.yml")
+[ "$ver" = 0.8.15-sond1 ] && ok "the toybox-static recipe publishes 0.8.15-sond1, the first version with setfattr" \
+	|| bad "the toybox-static recipe publishes 0.8.15-sond1, the first version with setfattr (found: $ver)"
+
 if [ "$fails" -eq 0 ]; then
 	printf 'test-toybox-setfattr: OK\n'
 else
