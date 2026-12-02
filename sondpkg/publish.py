@@ -19,6 +19,7 @@ newline, mode 0600. Token file: the Bearer token, surrounding whitespace ignored
 
 import datetime
 import hashlib
+import http.client
 import io
 import os
 import shutil
@@ -60,7 +61,9 @@ def _request(method, url, body=None, headers=None, timeout=TIMEOUT_SECONDS, unre
             return response.status, response.read()
     except urllib.error.HTTPError as error:
         return error.code, error.read()
-    except (urllib.error.URLError, OSError) as error:
+    except (urllib.error.URLError, OSError, http.client.HTTPException) as error:
+        # HTTPException: the connection closed before the declared length (IncompleteRead) or
+        # the answer was not HTTP; a transport failure like a refused connection.
         raise PackagerError("cannot reach %s: %s" % (url, error))
 
 
