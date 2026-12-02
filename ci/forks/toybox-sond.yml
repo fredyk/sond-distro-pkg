@@ -21,7 +21,7 @@ jobs:
         uses: fredyk/sond-build-action@v1
         with:
           name: toybox-static
-          version: 0.8.15
+          version: 0.8.15-sond1
           license: 0BSD
           upstream: github.com/landley/toybox@a57b091d05ec366dcd4dd737784c03761cb6a4b1
           license-files: LICENSE
