@@ -1,0 +1,55 @@
+# Modified by the Sond project, 2026-12-02
+# Builds the jansson package (a static JSON library for a static musl nft) from this fork's sond
+# branch against the pinned musl and publishes it to dist.sond.dev. Ships lib/libjansson.a, the two
+# public headers and lib/pkgconfig/jansson.pc only: no shared object, no cmake package files, no
+# documentation. jansson is under the MIT licence; src/dtoa.c, the one file under another licence
+# (LICENSE, "Exceptions"), is left out with USE_DTOA=OFF. Lives in the fork as
+# .github/workflows/sond-package-jansson.yml. Generated from fredyk/sond-distro-pkg ci/forks.
+# Fork creation, for the operator:
+#   secretd-github fork --name jansson-sond https://github.com/akheron/jansson
+#   secretd-github branch-create --name sond --sha dbb5fb3636e155fccfce4cd215de752779bd6971 fredyk/jansson-sond
+# then this file pushed to that branch under .github/workflows/.
+name: sond package jansson
+
+on:
+  push:
+    branches: [sond]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: build
+        uses: fredyk/sond-build-action@v1
+        with:
+          name: jansson
+          version: 2.15.1
+          license: MIT
+          upstream: github.com/akheron/jansson@dbb5fb3636e155fccfce4cd215de752779bd6971
+          license-files: |
+            LICENSE
+          build: |
+            # The static library alone: no tests, examples or sphinx docs, and no dtoa.c (its own
+            # licence); the four files are installed by hand so no cmake package files ship.
+            CC="$SOND_CC" cmake -S . -B build -DCMAKE_BUILD_TYPE=Release \
+              -DCMAKE_C_FLAGS="$SOND_CFLAGS" -DCMAKE_INSTALL_PREFIX=/ \
+              -DJANSSON_BUILD_SHARED_LIBS=OFF -DUSE_DTOA=OFF -DJANSSON_BUILD_DOCS=OFF \
+              -DJANSSON_EXAMPLES=OFF -DJANSSON_WITHOUT_TESTS=ON
+            cmake --build build --target jansson -j "$(nproc)"
+            install -D -m 0644 build/lib/libjansson.a "$SOND_PAYLOAD/lib/libjansson.a"
+            install -D -m 0644 src/jansson.h "$SOND_PAYLOAD/include/jansson.h"
+            install -D -m 0644 build/include/jansson_config.h "$SOND_PAYLOAD/include/jansson_config.h"
+            install -D -m 0644 build/jansson.pc "$SOND_PAYLOAD/lib/pkgconfig/jansson.pc"
+      - uses: fredyk/sond-publish-action@v1
+        with:
+          bundle: ${{ steps.build.outputs.bundle }}
+          source-bundle: ${{ steps.build.outputs.source_bundle }}
+          token: ${{ secrets.SOND_PUBLISH_TOKEN }}
+          signing-key: ${{ secrets.SOND_SIGNING_KEY }}
