@@ -1,14 +1,14 @@
 #!/bin/sh
-# Real compile proof of the libmnl, libnftnl and nftables recipes: each one's own build: block, in
-# dependency order, into one sysroot, with the environment the builder sets. POSIX: the Roubaix
-# gate runs it with sh.
+# Real compile proof of the libmnl, libnftnl, jansson and nftables recipes: each one's own build:
+# block, in dependency order, into one sysroot, with the environment the builder sets. POSIX: the
+# Roubaix gate runs it with sh.
 # usage: sh ./ci/rbx-build-nftables.sh
 set -e
 cd "$(dirname "$0")/.."
 DISTRO=$(pwd)
 apt-get update -qq
 apt-get install -y -qq musl-tools gcc make file binutils git ca-certificates python3 \
-	autoconf automake libtool pkg-config bison flex m4 >/dev/null
+	autoconf automake libtool pkg-config bison flex m4 cmake >/dev/null
 # The GitHub runner has no musl loader: a program linked dynamically must fail here as it does there.
 rm -f /lib/ld-musl-x86_64.so.1
 work=$(mktemp -d)
@@ -58,7 +58,7 @@ build() { # <name>
 	(cd "$work/$1" && bash -euo pipefail "$work/$1.sh") || { echo "FAIL $1: build"; exit 1; }
 	(cd "$SOND_PAYLOAD" && find . -type f | sort)
 }
-for lib in libmnl libnftnl; do
+for lib in libmnl libnftnl jansson; do
 	build "$lib"
 	cp -a "$SOND_PAYLOAD/." "$sys/"
 done
@@ -67,4 +67,5 @@ nft="$SOND_PAYLOAD/bin/nft"
 file "$nft"
 file "$nft" | grep -q 'statically linked' || { echo "FAIL nft is not static"; exit 1; }
 "$nft" --version | grep -qF 'nftables v1.1.7' || { echo "FAIL nft does not run"; exit 1; }
+"$nft" -V | grep -qE '^\s*json:\s*yes' || { "$nft" -V; echo "FAIL nft has no JSON output"; exit 1; }
 echo "rbx-build-nftables: OK"
