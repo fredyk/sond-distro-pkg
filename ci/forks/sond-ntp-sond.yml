@@ -31,7 +31,7 @@ jobs:
           linkage: static Sond freestanding, no libc
           upstream: github.com/fredyk/sond-ntp@5ba2cd9af08332a3c7957666d0fc99e13aab6bc8
           license-files: |
-            LICENSE=share/licenses/sond-ntp/LICENSE
+            LICENSE=share/licenses/sond-ntp/COPYING
           build: |
             # The compiler and its standard library, at the commit the package was tested with.
             sond_src="$RUNNER_TEMP/sond-compiler"
