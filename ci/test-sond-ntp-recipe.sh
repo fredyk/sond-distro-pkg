@@ -28,7 +28,7 @@ unset _sourcing
 if grep -q '^FAIL' "$base_log"; then
 	bad "ci/test-fork-workflows.sh FAILs on the base recipes (see $base_log)"
 fi
-check sond-ntp sond-ntp "$VERSION" "$UPSTREAM"
+check sond-ntp sond-ntp "$VERSION" "$UPSTREAM" marked
 
 yml=$here/forks/sond-ntp-sond.yml
 if [ -f "$yml" ]; then
