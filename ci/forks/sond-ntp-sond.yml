@@ -1,0 +1,52 @@
+# Builds the sond-ntp package: an NTP client written in Sond that asks two or three servers of
+# different operators each round and moves the clock only on a majority that agrees. The Sond
+# compiler is built from github.com/fredyk/sond at a pinned commit; the package's own tests run
+# before the freestanding binary (no libc, static) is installed at bin/sond-ntp. Lives in
+# fredyk/sond-ntp as .github/workflows/sond-package-sond-ntp.yml. Generated from
+# fredyk/sond-distro-pkg ci/forks.
+name: sond package sond-ntp
+
+on:
+  push:
+    branches: [sond]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: build
+        uses: fredyk/sond-build-action@v1
+        with:
+          name: sond-ntp
+          version: 0.1.0
+          license: Apache-2.0
+          linkage: static Sond freestanding, no libc
+          upstream: github.com/fredyk/sond-ntp@5ba2cd9af08332a3c7957666d0fc99e13aab6bc8
+          license-files: |
+            LICENSE=share/licenses/sond-ntp/LICENSE
+          build: |
+            # The compiler and its standard library, at the commit the package was tested with.
+            sond_src="$RUNNER_TEMP/sond-compiler"
+            git clone -q https://github.com/fredyk/sond "$sond_src"
+            git -C "$sond_src" checkout -q 66e9b902ccb23e399d39380d5b30434406518307
+            cargo build -q --release --manifest-path "$sond_src/compiler/Cargo.toml"
+            mkdir -p "$HOME/.local/bin" "$HOME/.local/lib"
+            install -m 0755 "$sond_src/compiler/target/release/sondc" "$sond_src/compiler/target/release/sond" "$HOME/.local/bin/"
+            rm -rf "$HOME/.local/lib/sond"
+            cp -a "$sond_src/lib" "$HOME/.local/lib/sond"
+            export PATH="$HOME/.local/bin:$PATH"
+            sond test sond-ntp_test.snd
+            sondc sond-ntp.snd --freestanding -o sond-ntp
+            install -D -m 0755 sond-ntp "$SOND_PAYLOAD/bin/sond-ntp"
+      - uses: fredyk/sond-publish-action@v1
+        with:
+          bundle: ${{ steps.build.outputs.bundle }}
+          token: ${{ secrets.SOND_PUBLISH_TOKEN }}
+          signing-key: ${{ secrets.SOND_SIGNING_KEY }}
