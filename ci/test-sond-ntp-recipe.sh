@@ -34,7 +34,26 @@ yml=$here/forks/sond-ntp-sond.yml
 if [ -f "$yml" ]; then
 	grep -qE '^ +license: Apache-2.0$' "$yml" && ok "license Apache-2.0" || bad "license Apache-2.0"
 	grep -qE '^ +linkage: .*no libc' "$yml" && ok "linkage says it links no libc" || bad "linkage says it links no libc"
-	grep -qE '^ +LICENSE=share/licenses/sond-ntp/LICENSE$' "$yml" && ok "ships its LICENSE" || bad "ships its LICENSE"
+	missing=$(python3 - "$DISTRO" "$yml" <<'PY2'
+import sys
+sys.path.insert(0, sys.argv[1])
+from sondpkg import rules
+dests, inside = set(), False
+for line in open(sys.argv[2]).read().split("\n"):
+    s = line.strip()
+    if s == "license-files: |":
+        inside = True
+        continue
+    if inside:
+        if not s or "=" not in s:
+            break
+        dests.add(s.partition("=")[2])
+need = [r for r, _ in rules.required_licence_files("sond-ntp", "static", "Apache-2.0")]
+print(" ".join(r for r in need if r not in dests))
+PY2
+)
+	[ -z "$missing" ] && ok "ships every licence text sondpkg requires for Apache-2.0" \
+		|| bad "ships every licence text sondpkg requires (missing: $missing)"
 	grep -qF "$SOND_COMMIT" "$yml" && ok "builds the compiler at the pinned commit $SOND_COMMIT" \
 		|| bad "builds the compiler at the pinned commit $SOND_COMMIT"
 	grep -qF "github.com/fredyk/sond" "$yml" && ok "takes the compiler from fredyk/sond" || bad "takes the compiler from fredyk/sond"
