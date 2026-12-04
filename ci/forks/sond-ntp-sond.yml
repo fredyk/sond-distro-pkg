@@ -1,3 +1,4 @@
+# Modified by the Sond project, 2026-12-04
 # Builds the sond-ntp package: an NTP client written in Sond that asks two or three servers of
 # different operators each round and moves the clock only on a majority that agrees. The Sond
 # compiler is built from github.com/fredyk/sond at a pinned commit; the package's own tests run
